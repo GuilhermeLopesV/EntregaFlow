@@ -9,6 +9,7 @@ import {
   StatusBar,
   Alert,
   Modal,
+  FlatList,
 } from 'react-native';
 
 import { carregarLojas } from './LojaService';
@@ -45,6 +46,7 @@ export default function Historico({ aoNavegar }) {
   const [lojaId, setLojaId] = useState(null);
   const [mostrarDias, setMostrarDias] = useState(false);
   const [seletorPeriodo, setSeletorPeriodo] = useState(false);
+  const [seletorLoja, setSeletorLoja] = useState(false);
 
   const [notas, setNotas] = useState([]);
   const [lojas, setLojas] = useState([]);
@@ -81,9 +83,8 @@ export default function Historico({ aoNavegar }) {
     };
   }, []);
 
-  // Filtra por período e por loja
   const opcaoPeriodo = PERIODOS.find((p) => p.rotulo === periodo) || PERIODOS[0];
-  let inicio = new Date(0); // "Todo o histórico"
+  let inicio = new Date(0);
   if (opcaoPeriodo.dias) {
     inicio = new Date();
     inicio.setHours(0, 0, 0, 0);
@@ -97,7 +98,6 @@ export default function Historico({ aoNavegar }) {
       (lojaId === null || n.lojaId === lojaId)
   );
 
-  // Agrupa por dia (mais recente primeiro)
   const grupos = {};
   notasFiltradas.forEach((n) => {
     const chave = chaveDoDia(n.enviadoEm);
@@ -115,7 +115,6 @@ export default function Historico({ aoNavegar }) {
   });
   const dias = Object.values(grupos).sort((x, y) => y.chave.localeCompare(x.chave));
 
-  // Gráfico: por dia (7 e 30 dias) ou por mês (1 ano e todo o histórico)
   let diasGrafico;
   if (opcaoPeriodo.dias && opcaoPeriodo.dias <= 30) {
     diasGrafico = dias.slice(0, 7).reverse();
@@ -145,9 +144,7 @@ export default function Historico({ aoNavegar }) {
   }
 
   function alterarLoja() {
-    const ids = [null, ...lojas.map((l) => l.id)];
-    const atual = ids.indexOf(lojaId);
-    setLojaId(ids[(atual + 1) % ids.length]);
+    setSeletorLoja(true);
   }
 
   function abrirDia(dia) {
@@ -165,142 +162,144 @@ export default function Historico({ aoNavegar }) {
       />
 
       <View style={styles.screen}>
-        <ScrollView
+        <FlatList
+          data={dias.slice(0, mostrarDias ? dias.length : 4)}
+          keyExtractor={(dia) => dia.chave}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.content}
-        >
-          {/* Cabeçalho */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Histórico</Text>
-            <Text style={styles.subtitle}>
-              Sua rotina em fotos, dia após dia.
-            </Text>
-          </View>
-
-          {/* Filtros */}
-          <View style={styles.filters}>
-            <TouchableOpacity
-              style={styles.filterButton}
-              onPress={alterarPeriodo}
-            >
-              <Text style={styles.filterIcon}>▦</Text>
-              <Text style={styles.filterText}>{periodo}</Text>
-              <Text style={styles.chevron}>⌄</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.filterButton}
-              onPress={alterarLoja}
-            >
-              <Text style={styles.filterIcon}>⌂</Text>
-              <Text style={styles.filterText}>{rotuloLoja}</Text>
-              <Text style={styles.chevron}>⌄</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Resumo e gráfico */}
-          <View style={styles.chartCard}>
-            <View style={styles.chartHeader}>
-              <View>
-                <Text style={styles.total}>{totalFotos}</Text>
-                <Text style={styles.totalDescription}>
-                  fotos registradas
+          ListHeaderComponent={
+            <>
+              <View style={styles.header}>
+                <Text style={styles.title}>Histórico</Text>
+                <Text style={styles.subtitle}>
+                  Visualize seu histórico aqui!
                 </Text>
               </View>
 
-              <View style={styles.chartPeriod}>
-                <Text style={styles.chartDate}>
-                  {carregando ? 'Carregando...' : dias.length > 0 ? 'Período selecionado' : 'Nenhum registro ainda'}
-                </Text>
-                <View style={styles.daysBadge}>
-                  <Text style={styles.daysBadgeText}>
-                    {dias.length} dias com registros
-                  </Text>
-                </View>
+
+              <View style={styles.filters}>
+                <TouchableOpacity
+                  style={styles.filterButton}
+                  onPress={alterarPeriodo}
+                >
+                  <Text style={styles.filterIcon}>▦</Text>
+                  <Text style={styles.filterText}>{periodo}</Text>
+                  <Text style={styles.chevron}>⌄</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.filterButton}
+                  onPress={alterarLoja}
+                >
+                  <Text style={styles.filterIcon}>⌂</Text>
+                  <Text style={styles.filterText}>{rotuloLoja}</Text>
+                  <Text style={styles.chevron}>⌄</Text>
+                </TouchableOpacity>
               </View>
-            </View>
 
-                        <View style={styles.chart}>
-              {dias.length > 0 ? (
-                diasGrafico.map((dia, index) => {
-                  const altura = Math.max(6, (dia.quantidade / maxQtd) * 100);
 
-                  return (
-                    <View style={styles.barColumn} key={dia.data}>
-                      <View
-                        style={[
-                          styles.bar,
-                          { height: altura },
-                          index === diasGrafico.length - 1 && styles.activeBar,
-                        ]}
-                      />
-                      <Text style={[styles.barLabel, diasGrafico.length > 7 && { fontSize: 9 }]}>
-                        {dia.data}
+              <View style={styles.chartCard}>
+                <View style={styles.chartHeader}>
+                  <View>
+                    <Text style={styles.total}>{totalFotos}</Text>
+                    <Text style={styles.totalDescription}>
+                      fotos registradas
+                    </Text>
+                  </View>
+
+                  <View style={styles.chartPeriod}>
+                    <Text style={styles.chartDate}>
+                      {carregando ? 'Carregando...' : dias.length > 0 ? 'Período selecionado' : 'Nenhum registro ainda'}
+                    </Text>
+                    <View style={styles.daysBadge}>
+                      <Text style={styles.daysBadgeText}>
+                        {dias.length} dias com registros
                       </Text>
                     </View>
-                  );
-                })
-              ) : (
-                <Text style={styles.chartDate}>
-                  Nenhuma foto registrada neste período.
+                  </View>
+                </View>
+
+                            <View style={styles.chart}>
+                  {dias.length > 0 ? (
+                    diasGrafico.map((dia, index) => {
+                      const altura = Math.max(6, (dia.quantidade / maxQtd) * 100);
+
+                      return (
+                        <View style={styles.barColumn} key={dia.data}>
+                          <View
+                            style={[
+                              styles.bar,
+                              { height: altura },
+                              index === diasGrafico.length - 1 && styles.activeBar,
+                            ]}
+                          />
+                          <Text style={[styles.barLabel, diasGrafico.length > 7 && { fontSize: 9 }]}>
+                            {dia.data}
+                          </Text>
+                        </View>
+                      );
+                    })
+                  ) : (
+                    <Text style={styles.chartDate}>
+                      Nenhuma foto registrada neste período.
+                    </Text>
+                  )}
+                </View>
+              </View>
+
+
+              <View style={styles.historyHeader}>
+                <Text style={styles.sectionTitle}>Dia a dia</Text>
+                <Text style={styles.sectionDescription}>
+                  Quantidade de fotos
                 </Text>
-              )}
-            </View>
-          </View>
+              </View>
+            </>
+          }
+          renderItem={({ item: dia }) => (
+            <TouchableOpacity
+              style={styles.dayItem}
+              onPress={() => abrirDia(dia)}
+            >
+              <View style={styles.dayInfo}>
+                <Text style={styles.dayTitle}>{dia.data}</Text>
 
-          {/* Lista diária */}
-          <View style={styles.historyHeader}>
-            <Text style={styles.sectionTitle}>Dia a dia</Text>
+                <Text style={styles.daySubtitle}>
+                  {dia.semana} · {formatarReais(dia.totalCentavos)}
+                </Text>
+              </View>
+
+              <Text style={styles.dayQuantity}>{dia.quantidade}</Text>
+
+              <Text style={styles.dayArrow}>›</Text>
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
             <Text style={styles.sectionDescription}>
-              Quantidade de fotos
+              {erro ||
+                (carregando
+                  ? 'Carregando...'
+                  : 'Nenhum registro encontrado. As fotos aparecerão aqui quando forem cadastradas.')}
             </Text>
-          </View>
+          }
+          ListFooterComponent={
+            dias.length > 4 ? (
+              <TouchableOpacity
+                style={styles.moreButton}
+                onPress={() => setMostrarDias(!mostrarDias)}
+              >
+                <Text style={styles.moreText}>
+                  {mostrarDias ? 'Mostrar menos' : 'Ver dias anteriores'}
+                </Text>
+                <Text style={styles.moreArrow}>
+                  {mostrarDias ? '⌃' : '⌄'}
+                </Text>
+              </TouchableOpacity>
+            ) : null
+          }
+        />
 
-          {dias.length > 0 ? (
-  dias.slice(0, mostrarDias ? dias.length : 4).map((dia) => (
-    <TouchableOpacity
-      key={dia.data}
-      style={styles.dayItem}
-      onPress={() => abrirDia(dia)}
-    >
-      <View style={styles.dayInfo}>
-        <Text style={styles.dayTitle}>{dia.data}</Text>
 
-        <Text style={styles.daySubtitle}>
-          {dia.semana} · {formatarReais(dia.totalCentavos)}
-        </Text>
-
-      </View>
-
-      <Text style={styles.dayQuantity}>
-        {dia.quantidade}
-      </Text>
-
-      <Text style={styles.dayArrow}>›</Text>
-    </TouchableOpacity>
-  ))
-) : (
-  <Text style={styles.sectionDescription}>
-    {erro || (carregando ? 'Carregando...' : 'Nenhum registro encontrado. As fotos aparecerão aqui quando forem cadastradas.')}
-  </Text>
-)}
-
-          {dias.length > 4 && (
-  <TouchableOpacity
-    style={styles.moreButton}
-    onPress={() => setMostrarDias(!mostrarDias)}
-  >
-    <Text style={styles.moreText}>
-      {mostrarDias ? 'Mostrar menos' : 'Ver dias anteriores'}
-    </Text>
-    <Text style={styles.moreArrow}>
-      {mostrarDias ? '⌃' : '⌄'}
-    </Text>
-  </TouchableOpacity>
-)}
-        </ScrollView>
-
-        {/* Menu inferior */}
         <View style={styles.bottomMenu}>
           <TouchableOpacity
             style={styles.menuItem}
@@ -374,6 +373,96 @@ export default function Historico({ aoNavegar }) {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={seletorLoja}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSeletorLoja(false)}
+      >
+        <View style={styles.overlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setSeletorLoja(false)}
+          />
+
+          <View style={[styles.modalCard, { maxHeight: '80%' }]}>
+            <Text style={styles.modalTitle}>Lojas</Text>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <TouchableOpacity
+                style={[
+                  styles.optionRow,
+                  styles.optionRowLoja,
+                  lojaId === null && styles.optionRowActive,
+                ]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  setLojaId(null);
+                  setMostrarDias(false);
+                  setSeletorLoja(false);
+                }}
+              >
+                <Text
+                  style={[styles.optionText, lojaId === null && styles.optionTextActive]}
+                >
+                  Todas as lojas
+                </Text>
+                {lojaId === null && <Text style={styles.optionCheck}>✓</Text>}
+              </TouchableOpacity>
+
+              {lojas.length === 0 && (
+                <Text style={styles.optionSub}>
+                  Nenhuma loja cadastrada ainda.
+                </Text>
+              )}
+
+              {lojas.map((l) => {
+                const ativo = l.id === lojaId;
+                const endereco = [
+                  l.rua ? `${l.rua}${l.numero ? `, ${l.numero}` : ''}` : '',
+                  l.bairro,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+
+                return (
+                  <TouchableOpacity
+                    key={l.id}
+                    style={[
+                      styles.optionRow,
+                      styles.optionRowLoja,
+                      ativo && styles.optionRowActive,
+                    ]}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      setLojaId(l.id);
+                      setMostrarDias(false);
+                      setSeletorLoja(false);
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[styles.optionText, ativo && styles.optionTextActive]}
+                        numberOfLines={1}
+                      >
+                        {l.nome}
+                      </Text>
+                      {!!endereco && (
+                        <Text style={styles.optionSub} numberOfLines={1}>
+                          {endereco}
+                        </Text>
+                      )}
+                    </View>
+                    {ativo && <Text style={styles.optionCheck}>✓</Text>}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -390,8 +479,8 @@ const styles = StyleSheet.create({
   },
 
   content: {
-    paddingHorizontal: '7%',
-    paddingTop: 28,
+    paddingHorizontal: '8%',
+    paddingTop: 46,
     paddingBottom: 25,
   },
 
@@ -401,14 +490,16 @@ const styles = StyleSheet.create({
 
   title: {
     color: '#142C29',
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '800',
+    letterSpacing: -1,
     marginBottom: 8,
   },
 
   subtitle: {
     color: '#858D8B',
-    fontSize: 16,
+    fontSize: 14,
+    lineHeight: 20,
   },
 
   filters: {
@@ -699,5 +790,17 @@ const styles = StyleSheet.create({
     color: '#176F63',
     fontSize: 20,
     fontWeight: '800',
+  },
+
+  optionRowLoja: {
+    height: 'auto',
+    minHeight: 58,
+    paddingVertical: 10,
+  },
+
+  optionSub: {
+    color: '#858D8B',
+    fontSize: 12,
+    marginTop: 3,
   },
 });

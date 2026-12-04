@@ -10,13 +10,19 @@ import {
   Alert,
   Modal,
   ActivityIndicator,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { carregarLojas } from './LojaService';
 import { carregarResumoDashboard } from './NotaService';
+import { carregarNome, salvarNome } from './PerfilService';
 import TelaLoja from './TelaLoja';
 import TelaNotafiscal from './TelaNotafiscal';
 import TelaHistorico from './TelaHistorico';
+import TransicaoTelas from './TransicaoTelas';
 
 function formatarDataHora(data) {
   return `${data.toLocaleDateString('pt-BR')} às ${data.toLocaleTimeString('pt-BR', {
@@ -28,6 +34,13 @@ function formatarDataHora(data) {
 function formatarStatus(status) {
   if (typeof status !== 'string' || !status.trim()) return 'Sem status';
   return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+function iniciaisDoNome(nome) {
+  const partes = String(nome || '').trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return 'US';
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
 }
 
 export default function TelaPrincipal({ aoSair }) {
@@ -47,7 +60,69 @@ export default function TelaPrincipal({ aoSair }) {
     }
   }
 
-  // Estado compartilhado com a tela de notas
+  const [nome, setNome] = useState('');
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [nomeModalAberto, setNomeModalAberto] = useState(false);
+  const [nomeRascunho, setNomeRascunho] = useState('');
+  const [salvandoNome, setSalvandoNome] = useState(false);
+  const [erroNome, setErroNome] = useState('');
+
+  useEffect(() => {
+    let ativo = true;
+    carregarNome()
+      .then((valor) => {
+        if (ativo) setNome(valor);
+      })
+      .catch((error) => console.log('Erro ao carregar nome:', error));
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  function abrirNome() {
+    setMenuAberto(false);
+    setNomeRascunho(nome);
+    setErroNome('');
+    setNomeModalAberto(true);
+  }
+
+  function fecharNome() {
+    if (salvandoNome) return;
+    setNomeModalAberto(false);
+  }
+
+  async function confirmarNome() {
+    const limpo = nomeRascunho.trim();
+    if (!limpo) {
+      setErroNome('Digite um nome.');
+      return;
+    }
+
+    setSalvandoNome(true);
+    setErroNome('');
+    try {
+      await salvarNome(limpo);
+      setNome(limpo);
+      setNomeModalAberto(false);
+    } catch (error) {
+      console.log('Erro ao salvar nome:', error);
+      setErroNome('Não foi possível salvar o nome. Tente novamente.');
+    } finally {
+      setSalvandoNome(false);
+    }
+  }
+
+  function confirmarSaida() {
+    setMenuAberto(false);
+    setTimeout(() => {
+      Alert.alert('Sair da conta', 'Tem certeza de que deseja sair?', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Sair', style: 'destructive', onPress: handleSair },
+      ]);
+    }, 250);
+  }
+
+ 
   const [lojas, setLojas] = useState([]);
   const [lojaId, setLojaId] = useState(null);
   const [seletorLojaAberto, setSeletorLojaAberto] = useState(false);
@@ -117,29 +192,34 @@ export default function TelaPrincipal({ aoSair }) {
     }
   }, [tela, lojaSelecionada?.id]);
 
-  if (tela === 'loja') {
-    return <TelaLoja aoNavegar={setTela} />;
+  function renderTela(nome) {
+    if (nome === 'loja') {
+      return <TelaLoja aoNavegar={setTela} />;
+    }
+
+    if (nome === 'adicionar') {
+      return (
+        <TelaNotafiscal
+          aoNavegar={setTela}
+          lojas={lojas}
+          lojaSelecionada={lojaSelecionada}
+          aoSelecionarLoja={setLojaId}
+          fotos={fotos}
+          setFotos={setFotos}
+          notasHoje={resumoNotas.quantidadeHoje}
+          aoEnviado={recarregarResumo}
+        />
+      );
+    }
+
+    if (nome === 'historico') {
+      return <TelaHistorico aoNavegar={setTela} />;
+    }
+
+    return renderInicio();
   }
 
-  if (tela === 'adicionar') {
-    return (
-      <TelaNotafiscal
-        aoNavegar={setTela}
-        lojas={lojas}
-        lojaSelecionada={lojaSelecionada}
-        aoSelecionarLoja={setLojaId}
-        fotos={fotos}
-        setFotos={setFotos}
-        notasHoje={resumoNotas.quantidadeHoje}
-        aoEnviado={recarregarResumo}
-      />
-    );
-  }
-
-  if (tela === 'historico') {
-    return <TelaHistorico aoNavegar={setTela} />;
-  }
-
+  function renderInicio() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" backgroundColor="#F6F8F6" />
@@ -159,25 +239,28 @@ export default function TelaPrincipal({ aoSair }) {
                   month: 'long',
                 }).toLocaleUpperCase()}
               </Text>
-              <Text style={styles.greeting}>
-                Bom dia, Usuário
+              <Text
+                style={styles.greeting}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                Bom dia, {nome || 'Usuário'}
               </Text>
             </View>
 
             <View style={styles.headerActions}>
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>US</Text>
+                <Text style={styles.avatarText}>{iniciaisDoNome(nome)}</Text>
               </View>
               <TouchableOpacity
-                style={[styles.logoutButton, saindo && styles.logoutButtonDisabled]}
+                style={[styles.gearButton, saindo && styles.gearButtonDisabled]}
                 accessibilityRole="button"
-                accessibilityLabel="Sair da conta"
+                accessibilityLabel="Configurações"
                 disabled={saindo}
-                onPress={handleSair}
+                onPress={() => setMenuAberto(true)}
               >
-                <Text style={styles.logoutText}>
-                  {saindo ? 'Saindo...' : 'Sair'}
-                </Text>
+                <Ionicons name="settings-outline" size={22} color="#176F63" />
               </TouchableOpacity>
             </View>
           </View>
@@ -429,8 +512,135 @@ export default function TelaPrincipal({ aoSair }) {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={menuAberto}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuAberto(false)}
+      >
+        <View style={styles.selectorOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            accessibilityLabel="Fechar configurações"
+            onPress={() => setMenuAberto(false)}
+          />
+
+          <View style={styles.menuCard}>
+            <View style={styles.selectorHeader}>
+              <Text style={styles.selectorTitle}>Configurações</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Fechar configurações"
+                onPress={() => setMenuAberto(false)}
+              >
+                <Text style={styles.selectorClose}>×</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.menuOption}
+              accessibilityRole="button"
+              onPress={abrirNome}
+            >
+              <View style={styles.menuOptionIcon}>
+                <Ionicons name="person-outline" size={20} color="#176F63" />
+              </View>
+              <Text style={styles.menuOptionText}>
+                {nome ? 'Mudar nome' : 'Adicionar nome'}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color="#78817F" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuOption}
+              accessibilityRole="button"
+              onPress={confirmarSaida}
+            >
+              <View style={[styles.menuOptionIcon, styles.menuOptionIconSair]}>
+                <Ionicons name="log-out-outline" size={20} color="#B91C1C" />
+              </View>
+              <Text style={[styles.menuOptionText, styles.menuOptionTextSair]}>Sair</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={nomeModalAberto}
+        transparent
+        animationType="fade"
+        onRequestClose={fecharNome}
+      >
+        <KeyboardAvoidingView
+          style={styles.selectorOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            accessibilityLabel="Fechar"
+            onPress={fecharNome}
+          />
+
+          <View style={styles.menuCard}>
+            <Text style={styles.selectorTitle}>
+              {nome ? 'Mudar nome' : 'Adicionar nome'}
+            </Text>
+            <Text style={styles.nomeAjuda}>
+              Esse nome aparece na saudação da tela inicial.
+            </Text>
+
+            {erroNome !== '' && (
+              <View style={styles.nomeErroBox}>
+                <Text style={styles.nomeErroTexto}>{erroNome}</Text>
+              </View>
+            )}
+
+            <TextInput
+              style={styles.nomeInput}
+              placeholder="Seu nome"
+              placeholderTextColor="#858D8B"
+              value={nomeRascunho}
+              onChangeText={setNomeRascunho}
+              maxLength={30}
+              autoCapitalize="words"
+              autoFocus
+              editable={!salvandoNome}
+              returnKeyType="done"
+              onSubmitEditing={confirmarNome}
+            />
+
+            <View style={styles.nomeBotoes}>
+              <TouchableOpacity
+                style={styles.nomeCancelar}
+                disabled={salvandoNome}
+                onPress={fecharNome}
+              >
+                <Text style={styles.nomeCancelarTexto}>Cancelar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.nomeSalvar, salvandoNome && { opacity: 0.7 }]}
+                disabled={salvandoNome}
+                onPress={confirmarNome}
+              >
+                {salvandoNome ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.nomeSalvarTexto}>Salvar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
+  }
+
+  return <TransicaoTelas tela={tela} renderTela={renderTela} />;
 }
 
 const styles = StyleSheet.create({
@@ -444,14 +654,14 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: '8%',
-    paddingTop: 23,
+    paddingTop: 34,
     paddingBottom: 16,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 32,
+    alignItems: 'flex-start',
+    marginBottom: 28,
   },
   headerActions: {
     flexDirection: 'row',
@@ -461,10 +671,11 @@ const styles = StyleSheet.create({
   date: {
     color: '#858D8B',
     fontSize: 13,
-    marginBottom: 12,
+    lineHeight: 16,
+    marginBottom: -4,
   },
   greeting: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '800',
     color: '#142C29',
     letterSpacing: -1,
@@ -483,19 +694,16 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
   },
-  logoutButton: {
+  gearButton: {
+    width: 44,
+    height: 44,
     backgroundColor: '#E4F1ED',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  logoutButtonDisabled: {
+  gearButtonDisabled: {
     opacity: 0.6,
-  },
-  logoutText: {
-    color: '#176F63',
-    fontSize: 14,
-    fontWeight: '700',
   },
   storeSelector: {
     height: 62,
@@ -816,5 +1024,105 @@ const styles = StyleSheet.create({
   menuText: {
     color: '#78817F',
     fontSize: 13,
+  },
+  menuCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 22,
+  },
+  menuOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#E0E5E2',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 10,
+    gap: 12,
+  },
+  menuOptionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: '#E4F1ED',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  menuOptionIconSair: {
+    backgroundColor: '#FDECEC',
+  },
+  menuOptionText: {
+    flex: 1,
+    color: '#172E2B',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  menuOptionTextSair: {
+    color: '#B91C1C',
+  },
+  nomeAjuda: {
+    color: '#858D8B',
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 6,
+    marginBottom: 16,
+  },
+  nomeErroBox: {
+    backgroundColor: '#FDECEC',
+    borderWidth: 1,
+    borderColor: '#F5C2C2',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  nomeErroTexto: {
+    color: '#B91C1C',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  nomeInput: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#DFE4E1',
+    backgroundColor: '#F6F8F6',
+    paddingHorizontal: 14,
+    fontSize: 16,
+    color: '#253B37',
+    marginBottom: 16,
+  },
+  nomeBotoes: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  nomeCancelar: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E0E5E2',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  nomeCancelarTexto: {
+    color: '#172E2B',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  nomeSalvar: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#176F63',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  nomeSalvarTexto: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

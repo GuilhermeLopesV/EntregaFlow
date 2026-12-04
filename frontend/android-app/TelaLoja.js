@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   ScrollView,
+  FlatList,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
@@ -170,56 +171,64 @@ export default function TelaLoja({ aoNavegar }) {
       <StatusBar barStyle="dark-content" backgroundColor="#F6F8F6" />
 
       <View style={styles.screen}>
-        <ScrollView
+        <FlatList
+          data={lojas}
+          keyExtractor={(loja) => loja.id}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.content, (semLojas || carregando) && styles.contentVazio]}
-        >
-          {!semLojas && <Text style={styles.title}>Lojas</Text>}
+          contentContainerStyle={[
+            styles.content,
+            (semLojas || carregando) && styles.contentVazio,
+          ]}
+          ListHeaderComponent={
+            semLojas ? null : (
+              <>
+                <Text style={styles.title}>Lojas</Text>
+                {!carregando && botaoAdicionar}
+              </>
+            )
+          }
+          renderItem={({ item: loja }) => (
+            <View style={styles.storeItem}>
+              <Text style={styles.storeIcon}>⌂</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.storeName}>{loja.nome}</Text>
+                {!!loja.rua && (
+                  <Text style={styles.storeInfo}>
+                    {loja.rua}
+                    {loja.numero ? `, ${loja.numero}` : ''}
+                  </Text>
+                )}
+                <Text style={styles.storeInfo}>
+                  {loja.bairro} · {loja.cidade}
+                </Text>
+              </View>
 
-          {carregando ? (
-            <View style={styles.centro}>
-              <ActivityIndicator size="small" color="#176F63" />
+              <TouchableOpacity
+                style={styles.optionsButton}
+                activeOpacity={0.6}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={() => abrirOpcoes(loja)}
+              >
+                <Text style={styles.optionsIcon}>⋮</Text>
+              </TouchableOpacity>
             </View>
-          ) : semLojas ? (
-            <View style={[styles.centro, styles.centroVazio]}>
-              <Text style={styles.titleVazio}>Lojas</Text>
-              <Text style={styles.textoVazio}>
-                É novo aqui? Adicione sua primeira Loja!
-              </Text>
-              {botaoAdicionar}
-            </View>
-          ) : (
-            <>
-              {botaoAdicionar}
-              {lojas.map((loja) => (
-                <View key={loja.id} style={styles.storeItem}>
-                  <Text style={styles.storeIcon}>⌂</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.storeName}>{loja.nome}</Text>
-                    {!!loja.rua && (
-                      <Text style={styles.storeInfo}>
-                        {loja.rua}
-                        {loja.numero ? `, ${loja.numero}` : ''}
-                      </Text>
-                    )}
-                    <Text style={styles.storeInfo}>
-                      {loja.bairro} · {loja.cidade}
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.optionsButton}
-                    activeOpacity={0.6}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    onPress={() => abrirOpcoes(loja)}
-                  >
-                    <Text style={styles.optionsIcon}>⋮</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </>
           )}
-        </ScrollView>
+          ListEmptyComponent={
+            carregando ? (
+              <View style={styles.centro}>
+                <ActivityIndicator size="small" color="#176F63" />
+              </View>
+            ) : (
+              <View style={[styles.centro, styles.centroVazio]}>
+                <Text style={styles.titleVazio}>Lojas</Text>
+                <Text style={styles.textoVazio}>
+                  É novo aqui? Adicione sua primeira Loja!
+                </Text>
+                {botaoAdicionar}
+              </View>
+            )
+          }
+        />
 
         <View style={styles.bottomMenu}>
           <TouchableOpacity style={styles.menuItem} onPress={() => aoNavegar?.('inicio')}>

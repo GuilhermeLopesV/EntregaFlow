@@ -394,10 +394,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: '#F6F8F6',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0,
   },
   screen: { flex: 1, backgroundColor: '#F6F8F6' },
-  content: { paddingHorizontal: '8%', paddingTop: 23, paddingBottom: 24 },
+  content: { paddingHorizontal: '8%', paddingTop: 46, paddingBottom: 24 },
   title: { fontSize: 28, fontWeight: '800', color: ESCURO, letterSpacing: -1 },
   subtitle: { fontSize: 14, lineHeight: 20, color: CINZA, marginTop: 6, marginBottom: 24 },
 
